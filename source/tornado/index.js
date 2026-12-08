@@ -45,6 +45,9 @@ export function createDeposit({ nullifier, secret }) {
  export async function generateProof(tree, isSpent, deposit, amount, recipient, relayerAddress = 0n, fee = 0n, refund = 0n) {
 	// groth16 initialises a lot of Promises that will never be resolved, that's why we need to use process.exit to terminate the CLI
 	const groth16 = await buildGroth16()
+	// websnark#4c0af6a (0.0.4) putBin's new Uint32Array(b) copies a Buffer element-wise, one 32-bit word per byte, so each r/s blinding limb keeps only 8 random bits and i32.set writes 32 words (128 bytes) into a 32-byte slot; hand it a byte-exact ArrayBuffer
+	const originalPutBin = groth16.putBin.bind(groth16)
+	groth16.putBin = (p, b) => originalPutBin(p, b instanceof Uint8Array ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b)
 	const proving_key = await filesystem.readFile(`${__dirname}/proving-key.bin`)
 
 	// Compute merkle proof of our commitment
